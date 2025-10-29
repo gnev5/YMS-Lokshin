@@ -1,0 +1,936 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>YMS - Yard Management System</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet"/>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css"/>
+  <style>
+    .sidebar { min-height:100vh; background:#f8f9fa; border-right:1px solid #dee2e6;}
+    .nav-link { color:#495057; padding:.5rem 1rem; border-radius:.25rem; margin-bottom:.25rem;}
+    .nav-link:hover, .nav-link.active { background:#007bff; color:#fff;}
+    .section { display:none; }
+    .section.active { display:block; }
+    .availability-cell { cursor:pointer; text-align:center; padding:8px; border:1px solid #dee2e6; transition:all .2s;}
+    .availability-cell.available { background:#d4edda; border-color:#c3e6cb; }
+    .availability-cell.unavailable { background:#f8d7da; border-color:#f5c6cb; cursor:not-allowed; opacity:.6;}
+    .availability-cell.capacity-full { background:#fff3cd; border-color:#ffeaa7; cursor:not-allowed;}
+    .availability-cell.incompatible { background:#6c757d; border-color:#545b62; color:white; cursor:not-allowed; opacity:.7;}
+    .availability-cell.selected { background:#007bff; color:white; border-color:#0056b3; transform:scale(1.05);}
+  </style>
+</head>
+<body>
+  <!-- Login -->
+  <div id="login-screen" class="login-container p-4" style="max-width:420px;margin:60px auto;border:1px solid #dee2e6;border-radius:8px;background:white;">
+    <div class="text-center mb-3"><h2><i class="bi bi-truck"></i> YMS</h2><p class="text-muted">Система управления воротами</p></div>
+    <form id="login-form">
+      <div class="mb-3"><label class="form-label">Логин</label><input id="login-username" class="form-control" value="admin" required></div>
+      <div class="mb-3"><label class="form-label">Пароль</label><input id="login-password" type="password" class="form-control" value="admin" required></div>
+      <button class="btn btn-primary w-100" type="submit">Войти</button>
+    </form>
+  </div>
+
+  <!-- Main -->
+  <div id="main-app" style="display:none;">
+    <div class="container-fluid">
+      <div class="row">
+        <div class="col-md-2 sidebar p-0">
+          <div class="p-3">
+            <h4 class="text-center mb-4"><i class="bi bi-truck"></i><br><small id="user-role" class="text-muted"></small></h4>
+            <nav class="nav flex-column">
+              <a class="nav-link active" href="#" data-section="dashboard">Дашборд</a>
+              <a class="nav-link" href="#" data-section="booking-in">Бронирование (Приемка)</a>
+              <a class="nav-link" href="#" data-section="booking-out">Бронирование (Отгрузка)</a>
+              <a class="nav-link" href="#" data-section="schedule">Расписание</a>
+              <a class="nav-link" href="#" data-section="reports">Отчеты</a>
+              <a class="nav-link admin-only" href="#" data-section="management">Управление</a>
+              <a class="nav-link" href="#" id="logout-btn">Выйти</a>
+            </nav>
+          </div>
+        </div>
+
+        <div class="col-md-10">
+          <!-- Dashboard -->
+          <div id="dashboard" class="section active p-4">
+            <h2>Дашборд</h2>
+            <div class="row g-2 align-items-end" id="dashboard-filters">
+              <div class="col-md-3"><label>Начало</label><input id="dash-start-date" type="date" class="form-control"></div>
+              <div class="col-md-3"><label>Конец</label><input id="dash-end-date" type="date" class="form-control"></div>
+              <div class="col-md-3"><label>Поставщик</label><select id="dash-supplier" class="form-select"><option value="">Все</option></select></div>
+              <div class="col-md-2"><label>Тип блока</label><select id="dash-flow" class="form-select"><option value="">Все</option><option value="in">Приемка</option><option value="out">Отгрузка</option></select></div>
+              <div class="col-md-1"><button id="dash-apply" class="btn btn-primary w-100">Применить</button></div>
+            </div>
+
+            <div class="row mt-4">
+              <div class="col-md-4"><div class="card text-white bg-primary mb-3"><div class="card-body text-center"><h5 id="total-bookings">0</h5><p>Всего бронирований</p></div></div></div>
+              <div class="col-md-4"><div class="card text-white bg-success mb-3"><div class="card-body text-center"><h5 id="total-suppliers">0</h5><p>Поставщиков</p></div></div></div>
+              <div class="col-md-4"><div class="card text-white bg-info mb-3"><div class="card-body text-center"><h5 id="today-bookings">0</h5><p>Сегодня</p></div></div></div>
+            </div>
+
+            <h5>Последние бронирования</h5>
+            <div id="recent-bookings" class="list-group"></div>
+          </div>
+
+          <!-- Booking - IN -->
+          <div id="booking-in" class="section p-4">
+            <h2>Бронирование — Приемка</h2>
+            <div class="row mb-3">
+              <div class="col-md-3"><label>Дата *</label><input id="booking-in-date" type="date" class="form-control"></div>
+              <div class="col-md-3"><label>Поставщик *</label>
+                <select id="supplier-select-in" class="form-select"><option value="">Выберите поставщика...</option></select>
+              </div>
+              <div class="col-md-3"><label>Длительность (инфо)</label><div><span id="supplier-duration-in">Выберите поставщика</span> <span id="supplier-storage-block-in" class="badge bg-info"></span></div></div>
+              <div class="col-md-3"><label> &nbsp;</label><button class="btn btn-primary w-100" onclick="loadAvailabilityMatrix('in')">Обновить доступность</button></div>
+            </div>
+            <div id="storage-block-info-in" class="alert alert-info" style="display:none;"><span id="storage-block-message-in"></span></div>
+
+            <div class="table-responsive">
+              <table class="table table-bordered table-sm">
+                <thead class="table-dark"><tr><th>Время</th><th>Загрузка</th></tr></thead>
+                <tbody id="availability-matrix-in"><tr><td colspan="10" class="text-center text-muted">Выберите дату и поставщика, затем нажмите \"Обновить доступность\"</td></tr></tbody>
+              </table>
+            </div>
+
+            <div class="card mt-3">
+              <div class="card-header">Бронирование выбранного времени</div>
+              <div class="card-body">
+                <form id="booking-form-in">
+                  <div class="row">
+                    <div class="col-md-3"><label>Ворота</label><select id="selected-gate-in" class="form-select"><option value="">Выберите ворота</option></select></div>
+                    <div class="col-md-3"><label>Начало</label><input id="selected-time-in" type="time" class="form-control"></div>
+                    <div class="col-md-3"><label>Конец</label><input id="selected-end-in" readonly type="time" class="form-control"></div>
+                    <div class="col-md-3"><label>Длительность</label><input id="selected-duration-in" readonly class="form-control"></div>
+                  </div>
+                  <div class="row mt-3">
+                    <div class="col-md-6"><label>Объем (тонн) *</label><input id="booking-volume-in" type="number" step="0.1" min="0.1" class="form-control" required></div>
+                    <div class="col-md-6"><label>Транспортный лист *</label><input id="transport-sheet-in" class="form-control" required></div>
+                  </div>
+                  <div class="mt-3">
+                    <button type="submit" class="btn btn-success">Подтвердить бронирование</button>
+                    <button type="button" class="btn btn-secondary ms-2" onclick="clearSelection('in')">Сбросить выбор</button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </div>
+
+          <!-- Booking - OUT -->
+          <div id="booking-out" class="section p-4">
+            <h2>Бронирование — Отгрузка</h2>
+            <div class="row mb-3">
+              <div class="col-md-3"><label>Дата *</label><input id="booking-out-date" type="date" class="form-control"></div>
+              <div class="col-md-3"><label>Поставщик *</label>
+                <select id="supplier-select-out" class="form-select"><option value="">Выберите поставщика...</option></select>
+              </div>
+              <div class="col-md-3"><label>Длительность (инфо)</label><div><span id="supplier-duration-out">Выберите поставщика</span> <span id="supplier-storage-block-out" class="badge bg-info"></span></div></div>
+              <div class="col-md-3"><label> &nbsp;</label><button class="btn btn-primary w-100" onclick="loadAvailabilityMatrix('out')">Обновить доступность</button></div>
+            </div>
+            <div id="storage-block-info-out" class="alert alert-info" style="display:none;"><span id="storage-block-message-out"></span></div>
+
+            <div class="table-responsive">
+              <table class="table table-bordered table-sm">
+                <thead class="table-dark"><tr><th>Время</th><th>Загрузка</th></tr></thead>
+                <tbody id="availability-matrix-out"><tr><td colspan="10" class="text-center text-muted">Выберите дату и поставщика, затем нажмите \"Обновить доступность\"</td></tr></tbody>
+              </table>
+            </div>
+
+            <div class="card mt-3">
+              <div class="card-header">Бронирование выбранного времени</div>
+              <div class="card-body">
+                <form id="booking-form-out">
+                  <div class="row">
+                    <div class="col-md-3"><label>Ворота</label><select id="selected-gate-out" class="form-select"><option value="">Выберите ворота</option></select></div>
+                    <div class="col-md-3"><label>Начало</label><input id="selected-time-out" type="time" class="form-control"></div>
+                    <div class="col-md-3"><label>Конец</label><input id="selected-end-out" readonly type="time" class="form-control"></div>
+                    <div class="col-md-3"><label>Длительность</label><input id="selected-duration-out" readonly class="form-control"></div>
+                  </div>
+                  <div class="row mt-3">
+                    <div class="col-md-6"><label>Объем (тонн) *</label><input id="booking-volume-out" type="number" step="0.1" min="0.1" class="form-control" required></div>
+                    <div class="col-md-6"><label>Транспортный лист *</label><input id="transport-sheet-out" class="form-control" required></div>
+                  </div>
+                  <div class="mt-3">
+                    <button type="submit" class="btn btn-success">Подтвердить бронирование</button>
+                    <button type="button" class="btn btn-secondary ms-2" onclick="clearSelection('out')">Сбросить выбор</button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </div>
+
+          <!-- Schedule -->
+          <div id="schedule" class="section p-4">
+            <h2>Расписание</h2>
+            <div class="row mb-3">
+              <div class="col-md-3"><label>Дата</label><input id="schedule-date" type="date" class="form-control"></div>
+              <div class="col-md-3"><label>Ворота</label><select id="schedule-gate" class="form-select"><option value="">Все ворота</option></select></div>
+              <div class="col-md-3"><label>Тип блока</label><select id="schedule-flow" class="form-select"><option value="">Все</option><option value="in">Приемка</option><option value="out">Отгрузка</option></select></div>
+              <div class="col-md-3"><label>&nbsp;</label><button class="btn btn-primary w-100" onclick="loadSchedule()">Показать</button></div>
+            </div>
+            <div id="schedule-content"></div>
+          </div>
+
+          <!-- Reports -->
+          <div id="reports" class="section p-4">
+            <h2>Отчеты</h2>
+            <div class="row mb-3 g-2 align-items-end">
+              <div class="col-md-3"><label>Поставщики</label><select id="report-suppliers" multiple class="form-select" style="height:120px;"></select></div>
+              <div class="col-md-2"><label>Номер недели</label><input id="report-week" type="number" class="form-control" min="1" max="53"></div>
+              <div class="col-md-3"><label>Тип продукции</label><select id="report-product-type" class="form-select"><option value="">Все</option></select></div>
+              <div class="col-md-2"><label>Начальная дата</label><input id="start-date" type="date" class="form-control"></div>
+              <div class="col-md-2"><label>Конечная дата</label><input id="end-date" type="date" class="form-control"></div>
+            </div>
+            <div class="row mb-3 g-2 align-items-end">
+              <div class="col-md-3"><label>Тип блока</label><select id="report-flow" class="form-select"><option value="">Все</option><option value="in">Приемка</option><option value="out">Отгрузка</option></select></div>
+              <div class="col-md-3"><button class="btn btn-primary w-100" onclick="generateReport()">Сгенерировать</button></div>
+              <div class="col-md-3"><button class="btn btn-outline-success w-100" onclick="exportReportCSV()">Экспорт в Excel (CSV)</button></div>
+            </div>
+            <div id="report-results"></div>
+          </div>
+
+          <!-- Management -->
+          <div id="management" class="section p-4">
+            <h2>Управление ресурсами</h2>
+            <ul class="nav nav-tabs">
+              <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#manage-suppliers">Поставщики</a></li>
+              <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#manage-gates">Ворота</a></li>
+              <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#manage-config">Конфигурация</a></li>
+            </ul>
+            <div class="tab-content mt-3">
+              <div class="tab-pane fade show active" id="manage-suppliers">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                  <h4>Управление поставщиками</h4>
+                  <button class="btn btn-primary" id="add-supplier-btn"><i class="bi bi-plus-circle"></i> Добавить поставщика</button>
+                </div>
+                <div class="table-responsive">
+                  <table class="table table-striped">
+                    <thead class="table-dark"><tr><th>Название</th><th>Время</th><th>Блок</th><th>Тип продукции</th><th>Контакты</th><th>Email</th><th>Flow</th><th>Действия</th></tr></thead>
+                    <tbody id="suppliers-table-body"></tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div class="tab-pane fade" id="manage-gates">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                  <h4>Управление воротами</h4>
+                  <button class="btn btn-primary" id="add-gate-btn"><i class="bi bi-plus-circle"></i> Добавить ворота</button>
+                </div>
+                <div class="table-responsive">
+                  <table class="table table-striped">
+                    <thead class="table-dark"><tr><th>Название</th><th>Расположение</th><th>Блок</th><th>Flow</th><th>Статус</th><th>Действия</th></tr></thead>
+                    <tbody id="gates-table-body"></tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div class="tab-pane fade" id="manage-config">
+                <h4>Конфигурация склада</h4>
+                <div class="row">
+                  <div class="col-md-6">
+                    <div class="card mb-3">
+                      <div class="card-header">Приемка (in)</div>
+                      <div class="card-body">
+                        <form id="config-form-in">
+                          <div class="mb-3"><label>Максимальная capacity</label><input id="config-max-capacity-in" type="number" min="1" max="100" class="form-control"></div>
+                          <div class="mb-3"><label>Начало рабочего дня</label><input id="config-work-start-in" type="number" min="0" max="23" class="form-control"></div>
+                          <div class="mb-3"><label>Конец рабочего дня</label><input id="config-work-end-in" type="number" min="1" max="24" class="form-control"></div>
+                          <div class="mb-3"><label>Блоки хранения (через запятую)</label><input id="config-storage-blocks-in" class="form-control"></div>
+                          <button class="btn btn-primary" type="submit">Сохранить</button>
+                        </form>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="col-md-6">
+                    <div class="card mb-3">
+                      <div class="card-header">Отгрузка (out)</div>
+                      <div class="card-body">
+                        <form id="config-form-out">
+                          <div class="mb-3"><label>Максимальная capacity</label><input id="config-max-capacity-out" type="number" min="1" max="100" class="form-control"></div>
+                          <div class="mb-3"><label>Начало рабочего дня</label><input id="config-work-start-out" type="number" min="0" max="23" class="form-control"></div>
+                          <div class="mb-3"><label>Конец рабочего дня</label><input id="config-work-end-out" type="number" min="1" max="24" class="form-control"></div>
+                          <div class="mb-3"><label>Блоки хранения (через запятую)</label><input id="config-storage-blocks-out" class="form-control"></div>
+                          <button class="btn btn-primary" type="submit">Сохранить</button>
+                        </form>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+              </div>
+            </div>
+
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Supplier Modal -->
+  <div class="modal fade" id="supplierModal" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title" id="supplierModalTitle">Поставщик</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body">
+      <form id="supplierForm">
+        <input type="hidden" id="supplierId">
+        <div class="mb-3"><label>Название</label><input id="supplierName" class="form-control" required></div>
+        <div class="mb-3"><label>Время разгрузки (мин)</label><input id="supplierUnloadTime" type="number" class="form-control"></div>
+        <div class="mb-3"><label>Блок хранения</label><select id="supplierStorageBlock" class="form-select"></select></div>
+        <div class="mb-3"><label>Тип продукции</label><input id="supplierProductType" class="form-control"></div>
+        <div class="mb-3"><label>Тип потока</label>
+          <select id="supplierFlowType" class="form-select">
+            <option value="in">Приемка</option>
+            <option value="out">Отгрузка</option>
+            <option value="both">И приемка, и отгрузка</option>
+          </select>
+        </div>
+      </form>
+    </div>
+    <div class="modal-footer"><button class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button><button class="btn btn-primary" id="saveSupplierBtn">Сохранить</button></div>
+  </div></div></div>
+
+  <!-- Gate Modal -->
+  <div class="modal fade" id="gateModal" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title" id="gateModalTitle">Ворота</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body">
+      <form id="gateForm">
+        <input type="hidden" id="gateId">
+        <div class="mb-3"><label>Название</label><input id="gateName" class="form-control" required></div>
+        <div class="mb-3"><label>Расположение</label><input id="gateLocation" class="form-control"></div>
+        <div class="mb-3"><label>Блок хранения</label><select id="gateStorageBlock" class="form-select"></select></div>
+        <div class="mb-3"><label>Статус</label><select id="gateStatus" class="form-select"><option value="active">Активные</option><option value="maintenance">На обслуживании</option><option value="closed">Закрыты</option></select></div>
+        <div class="mb-3"><label>Тип потока</label>
+          <select id="gateFlowType" class="form-select"><option value="in">Приемка</option><option value="out">Отгрузка</option></select>
+        </div>
+      </form>
+    </div>
+    <div class="modal-footer"><button class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button><button class="btn btn-primary" id="saveGateBtn">Сохранить</button></div>
+  </div></div></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <script>
+    // --- State ---
+    let currentUser = null;
+    let suppliers = [];
+    let gates = [];
+    let bookings = [];
+    let warehouseConfig = { in:{}, out:{} };
+    let currentSelectionIn = null;
+    let currentSelectionOut = null;
+
+    document.addEventListener('DOMContentLoaded', () => {
+      setupEventListeners();
+      checkAuth();
+    });
+
+    function checkAuth(){
+      const saved = localStorage.getItem('currentUser');
+      if (saved){ currentUser = JSON.parse(saved); showMainApp(); }
+    }
+
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const username = document.getElementById('login-username').value;
+      const password = document.getElementById('login-password').value;
+      try {
+        const res = await fetch('/api/login',{ method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({username,password})});
+        const data = await res.json();
+        if (res.ok && data.success){ currentUser = data.user; localStorage.setItem('currentUser', JSON.stringify(currentUser)); showMainApp(); }
+        else alert('Ошибка входа: '+(data.message||''));
+      } catch (err) { console.error(err); alert('Ошибка подключения'); }
+    });
+
+    function showMainApp(){
+      document.getElementById('login-screen').style.display='none';
+      document.getElementById('main-app').style.display='block';
+      document.getElementById('user-role').textContent = currentUser.role === 'admin' ? 'Администратор' : 'Пользователь';
+      if (currentUser.role === 'admin') document.querySelectorAll('.admin-only').forEach(x=>x.style.display='block');
+      else document.querySelectorAll('.admin-only').forEach(x=>x.style.display='none');
+      loadNavigation();
+      loadData();
+    }
+
+    document.getElementById('logout-btn').addEventListener('click', (e) => {
+      e.preventDefault(); currentUser=null; localStorage.removeItem('currentUser'); location.reload();
+    });
+
+    function loadNavigation(){
+      document.querySelectorAll('.nav-link[data-section]').forEach(link=>{
+        link.addEventListener('click', function(e){
+          e.preventDefault();
+          document.querySelectorAll('.nav-link').forEach(n=>n.classList.remove('active'));
+          this.classList.add('active');
+          document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+          const id = this.dataset.section;
+          document.getElementById(id).classList.add('active');
+          if (id === 'management') loadManagementData();
+          if (id === 'dashboard') updateDashboard();
+        });
+      });
+    }
+
+    async function loadData(){
+      try {
+        const res = await fetch('/api/data', { headers:{ 'Authorization': `Bearer ${currentUser.username}` }});
+        const data = await res.json();
+        suppliers = data.suppliers || [];
+        gates = data.gates || [];
+        bookings = data.bookings || [];
+        warehouseConfig = data.warehouseConfig || warehouseConfig;
+        populateDropdowns();
+        updateDashboard();
+        updateConfigDisplay();
+      } catch (err) { console.error(err); }
+    }
+
+    // Populate selects
+    function populateDropdowns(){
+      populateSupplierSelects();
+      populateGateSelects();
+      populateDashSupplier();
+      populateReportSuppliers();
+      populateProductTypes();
+      renderSuppliersTable();
+      renderGatesTable();
+    }
+
+    function populateSupplierSelects(){
+      const inSel = document.getElementById('supplier-select-in');
+      const outSel = document.getElementById('supplier-select-out');
+      [inSel, outSel].forEach(s => s.innerHTML = '<option value=\"\">Выберите поставщика...</option>');
+      suppliers.forEach(supp=>{
+        // supplier for IN if flowType in or both
+        if (supp.flowType === 'in' || supp.flowType === 'both') {
+          const opt = document.createElement('option'); opt.value = supp.id; opt.textContent = supp.name + (supp.productType ? ` (${supp.productType})` : '');
+          inSel.appendChild(opt);
+        }
+        if (supp.flowType === 'out' || supp.flowType === 'both') {
+          const opt2 = document.createElement('option'); opt2.value = supp.id; opt2.textContent = supp.name + (supp.productType ? ` (${supp.productType})` : '');
+          outSel.appendChild(opt2);
+        }
+      });
+    }
+
+    function populateGateSelects(){
+      const scheduleGate = document.getElementById('schedule-gate');
+      const selIn = document.getElementById('selected-gate-in');
+      const selOut = document.getElementById('selected-gate-out');
+      scheduleGate.innerHTML = '<option value=\"\">Все ворота</option>';
+      selIn.innerHTML = '<option value=\"\">Выберите ворота</option>';
+      selOut.innerHTML = '<option value=\"\">Выберите ворота</option>';
+      gates.forEach(g => {
+        const o1 = document.createElement('option'); o1.value = g.id; o1.textContent = `${g.name} (${g.storageBlock}) — ${g.flowType}`;
+        scheduleGate.appendChild(o1);
+        if (g.flowType === 'in') {
+          const oi = document.createElement('option'); oi.value = g.id; oi.textContent = g.name; selIn.appendChild(oi);
+        }
+        if (g.flowType === 'out') {
+          const oo = document.createElement('option'); oo.value = g.id; oo.textContent = g.name; selOut.appendChild(oo);
+        }
+      });
+    }
+
+    function populateDashSupplier(){
+      const dash = document.getElementById('dash-supplier'); dash.innerHTML = '<option value=\"\">Все</option>';
+      suppliers.forEach(s => { const o = document.createElement('option'); o.value = s.id; o.textContent = s.name; dash.appendChild(o);});
+    }
+
+    function populateReportSuppliers(){
+  const rpt = document.getElementById('report-suppliers');
+  rpt.innerHTML = '<option value="">Все поставщики</option>'; // опция "Все"
+  suppliers.forEach(s=> {
+    const o = document.createElement('option');
+    o.value = s.id;
+    o.textContent = `${s.name} (${s.flowType})`;
+    rpt.appendChild(o);
+  });
+}
+
+
+    function populateProductTypes(){
+      const productTypes = Array.from(new Set(suppliers.map(s=>s.productType).filter(Boolean)));
+      const rptType = document.getElementById('report-product-type'); const dashProd = document.getElementById('dash-supplier'); 
+      rptType.innerHTML = '<option value=\"\">Все</option>';
+      productTypes.forEach(pt => { const o = document.createElement('option'); o.value = pt; o.textContent = pt; rptType.appendChild(o); });
+    }
+
+    function updateConfigDisplay(){
+      // in
+      document.getElementById('config-max-capacity-in').value = warehouseConfig.in.maxCapacity;
+      document.getElementById('config-work-start-in').value = warehouseConfig.in.workHours.start;
+      document.getElementById('config-work-end-in').value = warehouseConfig.in.workHours.end;
+      document.getElementById('config-storage-blocks-in').value = warehouseConfig.in.storageBlocks.join(', ');
+      // out
+      document.getElementById('config-max-capacity-out').value = warehouseConfig.out.maxCapacity;
+      document.getElementById('config-work-start-out').value = warehouseConfig.out.workHours.start;
+      document.getElementById('config-work-end-out').value = warehouseConfig.out.workHours.end;
+      document.getElementById('config-storage-blocks-out').value = warehouseConfig.out.storageBlocks.join(', ');
+      // fill storage selects for modals
+      populateStorageBlockSelect('supplierStorageBlock');
+      populateStorageBlockSelect('gateStorageBlock');
+    }
+
+    function populateStorageBlockSelect(selectId){
+      const sel = document.getElementById(selectId);
+      if (!sel) return;
+      sel.innerHTML = '<option value=\"\">Выберите блок хранения...</option>';
+      // union of in/out blocks
+      const blocks = Array.from(new Set([...(warehouseConfig.in.storageBlocks||[]), ...(warehouseConfig.out.storageBlocks||[])]));
+      blocks.forEach(b => { const o = document.createElement('option'); o.value = b; o.textContent = b; sel.appendChild(o); });
+    }
+
+    // --- Event listeners ---
+    function setupEventListeners(){
+      document.getElementById('booking-form-in').addEventListener('submit', async (e)=>{ e.preventDefault(); await createBooking('in'); });
+      document.getElementById('booking-form-out').addEventListener('submit', async (e)=>{ e.preventDefault(); await createBooking('out'); });
+      document.getElementById('supplier-select-in').addEventListener('change', ()=> updateSupplierInfo('in'));
+      document.getElementById('supplier-select-out').addEventListener('change', ()=> updateSupplierInfo('out'));
+      document.getElementById('config-form-in').addEventListener('submit', async (e)=>{ e.preventDefault(); await saveConfig('in'); });
+      document.getElementById('config-form-out').addEventListener('submit', async (e)=>{ e.preventDefault(); await saveConfig('out'); });
+      document.getElementById('dash-apply').addEventListener('click', updateDashboard);
+      // management buttons
+      document.getElementById('add-supplier-btn').addEventListener('click', ()=> openSupplierModalForAdd());
+      document.getElementById('add-gate-btn').addEventListener('click', ()=> openGateModalForAdd());
+      document.getElementById('saveSupplierBtn').addEventListener('click', saveSupplier);
+      document.getElementById('saveGateBtn').addEventListener('click', saveGate);
+      // when supplier modal hidden -> reset
+      const supplierModalEl = document.getElementById('supplierModal');
+      supplierModalEl.addEventListener('hidden.bs.modal', ()=> { document.getElementById('supplierForm').reset(); document.getElementById('supplierId').value=''; });
+      const gateModalEl = document.getElementById('gateModal');
+      gateModalEl.addEventListener('hidden.bs.modal', ()=> { document.getElementById('gateForm').reset(); document.getElementById('gateId').value=''; });
+    }
+
+    // Update supplier info display (duration, block)
+    function updateSupplierInfo(flow){
+      const selId = flow === 'in' ? 'supplier-select-in' : 'supplier-select-out';
+      const supplierId = document.getElementById(selId).value;
+      const s = suppliers.find(x=>x.id==supplierId);
+      if (flow === 'in') {
+        if (s){ document.getElementById('supplier-duration-in').textContent = `${s.unloadTime} мин`; document.getElementById('supplier-storage-block-in').textContent = s.storageBlock; document.getElementById('storage-block-info-in').style.display='block'; document.getElementById('storage-block-message-in').textContent = `Поставщик работает с блоком: ${s.storageBlock}`; } else { document.getElementById('supplier-duration-in').textContent='Выберите поставщика'; document.getElementById('supplier-storage-block-in').textContent=''; document.getElementById('storage-block-info-in').style.display='none'; }
+      } else {
+        if (s){ document.getElementById('supplier-duration-out').textContent = `${s.unloadTime} мин`; document.getElementById('supplier-storage-block-out').textContent = s.storageBlock; document.getElementById('storage-block-info-out').style.display='block'; document.getElementById('storage-block-message-out').textContent = `Поставщик работает с блоком: ${s.storageBlock}`; } else { document.getElementById('supplier-duration-out').textContent='Выберите поставщика'; document.getElementById('supplier-storage-block-out').textContent=''; document.getElementById('storage-block-info-out').style.display='none'; }
+      }
+    }
+
+    // Load availability matrix for a flow
+    async function loadAvailabilityMatrix(flow){
+      const dateEl = flow === 'in' ? document.getElementById('booking-in-date') : document.getElementById('booking-out-date');
+      const supplierSel = flow === 'in' ? document.getElementById('supplier-select-in') : document.getElementById('supplier-select-out');
+      const date = dateEl.value;
+      const supplierId = supplierSel.value;
+      if (!date){ alert('Выберите дату'); return; }
+      if (!supplierId){ alert('Выберите поставщика'); return; }
+      try {
+        const res = await fetch(`/api/availability-matrix?date=${date}&supplierId=${supplierId}&flow=${flow}`, { headers: { 'Authorization': `Bearer ${currentUser.username}` }});
+        const matrix = await res.json();
+        displayAvailabilityMatrix(matrix, supplierId, flow);
+      } catch (err) { console.error(err); alert('Ошибка загрузки доступности'); }
+    }
+
+    function displayAvailabilityMatrix(matrix, supplierId, flow){
+      const tbodyId = flow === 'in' ? 'availability-matrix-in' : 'availability-matrix-out';
+      const tbody = document.getElementById(tbodyId);
+      tbody.innerHTML = '';
+      const supplier = suppliers.find(s => s.id == supplierId);
+      // header
+      let header = `<tr><th>Время</th><th>Загрузка</th>`;
+      gates.filter(g => g.flowType === flow).forEach(g => {
+        const isCompatible = supplier && g.storageBlock === supplier.storageBlock;
+        header += `<th>${g.name} ${isCompatible ? '' : '<span class="badge bg-secondary">'+g.storageBlock+'</span>'}</th>`;
+      });
+      header += '</tr>';
+      tbody.innerHTML = header;
+      matrix.forEach(slot => {
+        let row = `<tr class="time-slot-row"><td><strong>${slot.time}</strong></td><td><span class="badge ${slot.available ? 'bg-success' : 'bg-danger'}">${slot.totalLoad}/${slot.maxCapacity}</span></td>`;
+        gates.filter(g => g.flowType === flow).forEach(gate => {
+          const gateAvailability = slot.gates[gate.id];
+          let cellClass='unavailable', tooltip='Недоступно', icon='❌';
+          if (gateAvailability) {
+            if (!gateAvailability.isStorageBlockCompatible) { cellClass='incompatible'; tooltip=`Несовместимый блок хранения: ${gateAvailability.storageBlock}`; icon='⚠️'; }
+            else if (gateAvailability.available) { cellClass='available'; tooltip=`Свободно: ${gate.name}`; icon='✅'; }
+            else if (!slot.available) { cellClass='capacity-full'; tooltip='Capacity заполнен'; icon='⚠️'; }
+            else if (gateAvailability.isBooked) { cellClass='unavailable'; tooltip=`Занято: ${gate.name}`; icon='🔒'; }
+          }
+          row += `<td class="availability-cell ${cellClass}" data-time="${slot.startTime}" data-gate-id="${gate.id}" data-gate-name="${gate.name}" data-storage-block="${gate.storageBlock}" onclick="selectTimeSlot(this,'${flow}')">${icon}</td>`;
+        });
+        row += '</tr>';
+        tbody.innerHTML += row;
+      });
+    }
+
+    // Selection when click cell
+    function selectTimeSlot(element, flow){
+      const supplierId = (flow==='in') ? document.getElementById('supplier-select-in').value : document.getElementById('supplier-select-out').value;
+      const supplier = suppliers.find(s=>s.id==supplierId);
+      if (!supplier){ alert('Сначала выберите поставщика'); return; }
+      const gateStorageBlock = element.getAttribute('data-storage-block');
+      if (gateStorageBlock !== supplier.storageBlock){ alert(`Нельзя выбрать эти ворота. Поставщик работает с блоком "${supplier.storageBlock}", а ворота имеют блок "${gateStorageBlock}"`); return; }
+      if (element.classList.contains('unavailable') || element.classList.contains('capacity-full') || element.classList.contains('incompatible')) return;
+      // clear previous
+      document.querySelectorAll(`.availability-cell.selected`).forEach(c=>c.classList.remove('selected'));
+      element.classList.add('selected');
+      const time = element.getAttribute('data-time');
+      const gateId = element.getAttribute('data-gate-id');
+      const gateName = element.getAttribute('data-gate-name');
+      const duration = supplier.unloadTime;
+      const start = new Date(`2000-01-01T${time}`);
+      const end = new Date(start.getTime() + duration * 60000);
+      const endStr = end.toTimeString().slice(0,5);
+      if (flow === 'in') {
+        document.getElementById('selected-gate-in').value = gateId;
+        document.getElementById('selected-time-in').value = time;
+        document.getElementById('selected-end-in').value = endStr;
+        document.getElementById('selected-duration-in').value = `${duration} мин`;
+        currentSelectionIn = { gateId, gateName, startTime: time, endTime: endStr, duration, storageBlock: supplier.storageBlock };
+      } else {
+        document.getElementById('selected-gate-out').value = gateId;
+        document.getElementById('selected-time-out').value = time;
+        document.getElementById('selected-end-out').value = endStr;
+        document.getElementById('selected-duration-out').value = `${duration} мин`;
+        currentSelectionOut = { gateId, gateName, startTime: time, endTime: endStr, duration, storageBlock: supplier.storageBlock };
+      }
+    }
+
+    function clearSelection(flow){
+      document.querySelectorAll('.availability-cell.selected').forEach(c=>c.classList.remove('selected'));
+      if (flow === 'in') {
+        document.getElementById('selected-gate-in').value=''; document.getElementById('selected-time-in').value=''; document.getElementById('selected-end-in').value=''; document.getElementById('selected-duration-in').value=''; currentSelectionIn = null;
+      } else {
+        document.getElementById('selected-gate-out').value=''; document.getElementById('selected-time-out').value=''; document.getElementById('selected-end-out').value=''; document.getElementById('selected-duration-out').value=''; currentSelectionOut = null;
+      }
+    }
+
+    // Create booking (flow-specific)
+    async function createBooking(flow){
+      const sel = flow === 'in' ? currentSelectionIn : currentSelectionOut;
+      if (!sel) { alert('Пожалуйста, выберите время'); return; }
+      const supplierId = flow === 'in' ? document.getElementById('supplier-select-in').value : document.getElementById('supplier-select-out').value;
+      const volume = flow === 'in' ? document.getElementById('booking-volume-in').value : document.getElementById('booking-volume-out').value;
+      const transportSheet = flow === 'in' ? document.getElementById('transport-sheet-in').value : document.getElementById('transport-sheet-out').value;
+      const date = flow === 'in' ? document.getElementById('booking-in-date').value : document.getElementById('booking-out-date').value;
+      if (!supplierId || !volume || !transportSheet){ alert('Заполните обязательные поля'); return; }
+      const payload = { gateId: sel.gateId, supplierId, date, startTime: sel.startTime, volume, transportSheet, flow };
+      try {
+        const res = await fetch('/api/bookings', { method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization': `Bearer ${currentUser.username}` }, body: JSON.stringify(payload) });
+        const data = await res.json();
+        if (res.ok){ alert('Бронирование создано'); await loadData(); // reload
+          // refresh matrix to show change
+          if (flow === 'in') { document.getElementById('booking-in-date').value = date; document.getElementById('supplier-select-in').value = supplierId; await loadAvailabilityMatrix('in'); document.getElementById('booking-form-in').reset(); clearSelection('in'); }
+          else { document.getElementById('booking-out-date').value = date; document.getElementById('supplier-select-out').value = supplierId; await loadAvailabilityMatrix('out'); document.getElementById('booking-form-out').reset(); clearSelection('out'); }
+          updateDashboard();
+        } else { alert('Ошибка: ' + (data.error||'')); }
+      } catch (err) { console.error(err); alert('Ошибка при создании бронирования'); }
+    }
+
+    // Schedule display
+    function loadSchedule(){
+      const date = document.getElementById('schedule-date').value;
+      const gateId = document.getElementById('schedule-gate').value;
+      const flow = document.getElementById('schedule-flow').value;
+      let filtered = bookings.slice();
+      if (date) filtered = filtered.filter(b => b.date === date);
+      if (gateId) filtered = filtered.filter(b => b.gateId == gateId);
+      if (flow) filtered = filtered.filter(b => b.flow === flow);
+      const scheduleContent = document.getElementById('schedule-content');
+      if (!filtered.length){ scheduleContent.innerHTML = '<div class="alert alert-info">Бронирования не найдены</div>'; return; }
+      const table = document.createElement('table'); table.className='table table-striped';
+      table.innerHTML = `<thead class="table-dark"><tr><th>Ворота</th><th>Поставщик</th><th>Блок</th><th>Дата</th><th>Время</th><th>Объем</th><th>Т/лист</th><th>Flow</th></tr></thead>`;
+      table.innerHTML += `<tbody>${filtered.map(b=>`<tr><td>${getGateName(b.gateId)}</td><td>${getSupplierName(b.supplierId)}</td><td><span class="badge bg-info">${b.storageBlock}</span></td><td>${b.date}</td><td>${b.startTime} - ${b.endTime}</td><td>${b.volume}</td><td>${b.transportSheet}</td><td>${b.flow}</td></tr>`).join('')}</tbody>`;
+      scheduleContent.innerHTML=''; scheduleContent.appendChild(table);
+    }
+
+    // Helpers
+    function getSupplierName(id){ const s = suppliers.find(x=>x.id==id); return s ? s.name : '—'; }
+    function getGateName(id){ const g = gates.find(x=>x.id==id); return g ? g.name : '—'; }
+
+    // Management: render tables and modals
+    function renderSuppliersTable(){
+      const tbody = document.getElementById('suppliers-table-body');
+      tbody.innerHTML = suppliers.map(s => `<tr>
+        <td>${s.name}</td>
+        <td>${s.unloadTime} мин</td>
+        <td>${s.storageBlock}</td>
+        <td>${s.productType||''}</td>
+        <td>${s.contact||''}</td>
+        <td>${s.email||''}</td>
+        <td>${s.flowType||'in'}</td>
+        <td>
+          <button class="btn btn-sm btn-secondary" onclick="editSupplier(${s.id})"><i class="bi bi-pencil"></i></button>
+          <button class="btn btn-sm btn-danger" onclick="deleteSupplier(${s.id})"><i class="bi bi-trash"></i></button>
+        </td>
+      </tr>`).join('');
+    }
+
+    function renderGatesTable(){
+      const tbody = document.getElementById('gates-table-body');
+      tbody.innerHTML = gates.map(g => `<tr>
+        <td>${g.name}</td>
+        <td>${g.location}</td>
+        <td>${g.storageBlock}</td>
+        <td>${g.flowType}</td>
+        <td>${g.status}</td>
+        <td>
+          <button class="btn btn-sm btn-secondary" onclick="editGate(${g.id})"><i class="bi bi-pencil"></i></button>
+          <button class="btn btn-sm btn-danger" onclick="deleteGate(${g.id})"><i class="bi bi-trash"></i></button>
+        </td>
+      </tr>`).join('');
+    }
+
+    // Open supplier modal for add (do not override when editing)
+    function openSupplierModalForAdd(){
+      document.getElementById('supplierForm').reset();
+      document.getElementById('supplierId').value = '';
+      const modal = new bootstrap.Modal(document.getElementById('supplierModal'));
+      modal.show();
+    }
+    function openGateModalForAdd(){
+      document.getElementById('gateForm').reset();
+      document.getElementById('gateId').value = '';
+      const modal = new bootstrap.Modal(document.getElementById('gateModal'));
+      modal.show();
+    }
+
+    // Save supplier (POST or PUT depending on id)
+    async function saveSupplier(){
+      const id = document.getElementById('supplierId').value;
+      const payload = {
+        name: document.getElementById('supplierName').value,
+        unloadTime: parseInt(document.getElementById('supplierUnloadTime').value) || 60,
+        storageBlock: document.getElementById('supplierStorageBlock').value,
+        productType: document.getElementById('supplierProductType').value,
+        contact: '',
+        email: '',
+        flowType: document.getElementById('supplierFlowType').value
+      };
+      try {
+        let res;
+        if (id) {
+          res = await fetch(`/api/suppliers/${id}`, { method:'PUT', headers:{ 'Content-Type':'application/json', 'Authorization': `Bearer ${currentUser.username}` }, body: JSON.stringify(payload) });
+        } else {
+          res = await fetch('/api/suppliers', { method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization': `Bearer ${currentUser.username}` }, body: JSON.stringify(payload) });
+        }
+        const data = await res.json();
+        if (res.ok){ alert('Поставщик сохранён'); const modal = bootstrap.Modal.getInstance(document.getElementById('supplierModal')); if (modal) modal.hide(); await loadData(); }
+        else alert('Ошибка: '+(data.error||''));
+      } catch (err) { console.error(err); alert('Ошибка при сохранении поставщика'); }
+    }
+
+    async function editSupplier(id){
+      try {
+        const res = await fetch(`/api/suppliers/${id}`, { headers:{ 'Authorization': `Bearer ${currentUser.username}` }});
+        const data = await res.json();
+        if (!res.ok) { alert('Ошибка загрузки'); return; }
+        document.getElementById('supplierId').value = data.id;
+        document.getElementById('supplierName').value = data.name;
+        document.getElementById('supplierUnloadTime').value = data.unloadTime;
+        document.getElementById('supplierStorageBlock').value = data.storageBlock;
+        document.getElementById('supplierProductType').value = data.productType || '';
+        document.getElementById('supplierFlowType').value = data.flowType || 'in';
+        const modal = new bootstrap.Modal(document.getElementById('supplierModal')); modal.show();
+      } catch (err) { console.error(err); alert('Ошибка при редактировании поставщика'); }
+    }
+
+    async function deleteSupplier(id){
+      if (!confirm('Удалить поставщика?')) return;
+      try {
+        const res = await fetch(`/api/suppliers/${id}`, { method:'DELETE', headers:{ 'Authorization': `Bearer ${currentUser.username}` }});
+        const data = await res.json();
+        if (res.ok){ alert('Удалено'); await loadData(); } else alert('Ошибка: '+(data.error||''));
+      } catch (err) { console.error(err); alert('Ошибка при удалении'); }
+    }
+
+    // Gates save/edit/delete
+    async function saveGate(){
+      const id = document.getElementById('gateId').value;
+      const payload = {
+        name: document.getElementById('gateName').value,
+        location: document.getElementById('gateLocation').value,
+        storageBlock: document.getElementById('gateStorageBlock').value,
+        status: document.getElementById('gateStatus').value,
+        flowType: document.getElementById('gateFlowType').value
+      };
+      try {
+        let res;
+        if (id) res = await fetch(`/api/gates/${id}`, { method:'PUT', headers:{ 'Content-Type':'application/json', 'Authorization': `Bearer ${currentUser.username}` }, body: JSON.stringify(payload) });
+        else res = await fetch('/api/gates', { method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization': `Bearer ${currentUser.username}` }, body: JSON.stringify(payload) });
+        const data = await res.json();
+        if (res.ok){ alert('Ворота сохранены'); const modal = bootstrap.Modal.getInstance(document.getElementById('gateModal')); if (modal) modal.hide(); await loadData(); }
+        else alert('Ошибка: '+(data.error||''));
+      } catch (err) { console.error(err); alert('Ошибка при сохранении ворот'); }
+    }
+
+    async function editGate(id){
+      try {
+        const res = await fetch(`/api/gates/${id}`, { headers:{ 'Authorization': `Bearer ${currentUser.username}` }});
+        const data = await res.json();
+        if (!res.ok) { alert('Ошибка загрузки'); return; }
+        document.getElementById('gateId').value = data.id;
+        document.getElementById('gateName').value = data.name;
+        document.getElementById('gateLocation').value = data.location;
+        document.getElementById('gateStorageBlock').value = data.storageBlock;
+        document.getElementById('gateStatus').value = data.status;
+        document.getElementById('gateFlowType').value = data.flowType || 'in';
+        const modal = new bootstrap.Modal(document.getElementById('gateModal')); modal.show();
+      } catch (err) { console.error(err); alert('Ошибка при редактировании ворот'); }
+    }
+
+    async function deleteGate(id){
+      if (!confirm('Удалить ворота?')) return;
+      try {
+        const res = await fetch(`/api/gates/${id}`, { method:'DELETE', headers:{ 'Authorization': `Bearer ${currentUser.username}` }});
+        const data = await res.json();
+        if (res.ok){ alert('Удалено'); await loadData(); } else alert('Ошибка: '+(data.error||''));
+      } catch (err) { console.error(err); alert('Ошибка при удалении'); }
+    }
+
+    // --- Reports generation/export
+   async function generateReport(){
+  const supplierSelect = document.getElementById('report-suppliers');
+  const selectedSuppliers = Array.from(supplierSelect.selectedOptions).map(o => o.value);
+
+  const week = document.getElementById('report-week').value;
+  const productType = document.getElementById('report-product-type').value;
+  const startDate = document.getElementById('start-date').value;
+  const endDate = document.getElementById('end-date').value;
+  const flow = document.getElementById('report-flow').value;
+
+  const params = new URLSearchParams();
+
+  // если выбрано «Все» (value == ''), supplierIds не добавляем
+  const filteredSupplierIds = selectedSuppliers.filter(v => v !== '');
+  if (filteredSupplierIds.length) {
+    params.append('supplierIds', filteredSupplierIds.join(','));
+  }
+
+  if (week) params.append('weekNumber', week);
+  if (productType) params.append('productType', productType);
+  if (startDate) params.append('startDate', startDate);
+  if (endDate) params.append('endDate', endDate);
+  if (flow && flow !== 'all') params.append('flow', flow);
+
+  try {
+    const res = await fetch('/api/reports?' + params.toString(), { 
+      headers:{ 'Authorization': `Bearer ${currentUser.username}` } 
+    });
+    const data = await res.json();
+    if (!res.ok){ alert('Ошибка: '+(data.error||'')); return; }
+    renderReportResults(data.rows || []);
+  } catch (err) {
+    console.error(err);
+    alert('Ошибка при генерации отчета');
+  }
+}
+
+
+    function renderReportResults(rows){
+      const container = document.getElementById('report-results');
+      if (!rows || !rows.length){ container.innerHTML = '<div class="alert alert-info">Нет данных</div>'; return; }
+      const tbl = document.createElement('table'); tbl.className='table table-striped';
+      tbl.innerHTML = `<thead class="table-dark"><tr><th>ID</th><th>Дата</th><th>Время</th><th>Ворота</th><th>Поставщик</th><th>Тип продукции</th><th>Объем</th><th>Т/лист</th><th>Flow</th></tr></thead>`;
+      tbl.innerHTML += `<tbody>${rows.map(r=>`<tr><td>${r.id}</td><td>${r.date}</td><td>${r.startTime}-${r.endTime}</td><td>${r.gateName}</td><td>${r.supplierName}</td><td>${r.productType}</td><td>${r.volume}</td><td>${r.transportSheet}</td><td>${r.flow}</td></tr>`).join('')}</tbody>`;
+      container.innerHTML = ''; container.appendChild(tbl);
+    }
+
+ async function exportReportCSV(){
+  const supplierSelect = document.getElementById('report-suppliers');
+  const selectedSuppliers = Array.from(supplierSelect.selectedOptions).map(o => o.value);
+
+  const week = document.getElementById('report-week').value;
+  const productType = document.getElementById('report-product-type').value;
+  const startDate = document.getElementById('start-date').value;
+  const endDate = document.getElementById('end-date').value;
+  const flow = document.getElementById('report-flow').value;
+
+  const params = new URLSearchParams();
+
+  const filteredSupplierIds = selectedSuppliers.filter(v => v !== '');
+  if (filteredSupplierIds.length) {
+    params.append('supplierIds', filteredSupplierIds.join(','));
+  }
+
+  if (week) params.append('weekNumber', week);
+  if (productType) params.append('productType', productType);
+  if (startDate) params.append('startDate', startDate);
+  if (endDate) params.append('endDate', endDate);
+  if (flow && flow !== 'all') params.append('flow', flow);
+
+  params.append('export','csv');
+
+  try {
+    const res = await fetch('/api/reports?' + params.toString(), { 
+      headers:{ 'Authorization': `Bearer ${currentUser.username}` } 
+    });
+    if (!res.ok){ 
+      const err = await res.json(); 
+      alert('Ошибка: '+(err.error||'')); 
+      return; 
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); 
+    a.href = url; 
+    a.download = `report_${Date.now()}.csv`;
+    document.body.appendChild(a); 
+    a.click(); 
+    a.remove();
+    URL.revokeObjectURL(url);
+  } catch (err) {
+    console.error(err);
+    alert('Ошибка экспорта');
+  }
+}
+
+
+    // --- Save config per flow
+    async function saveConfig(flow){
+      const payload = {
+        maxCapacity: parseInt(document.getElementById(`config-max-capacity-${flow}`).value),
+        workHours: { start: parseInt(document.getElementById(`config-work-start-${flow}`).value), end: parseInt(document.getElementById(`config-work-end-${flow}`).value) },
+        storageBlocks: document.getElementById(`config-storage-blocks-${flow}`).value.split(',').map(x=>x.trim()).filter(Boolean)
+      };
+      try {
+        const res = await fetch(`/api/warehouse/config/${flow}`, { method:'PUT', headers:{ 'Content-Type':'application/json', 'Authorization': `Bearer ${currentUser.username}` }, body: JSON.stringify(payload) });
+        const data = await res.json();
+        if (res.ok){ alert('Конфигурация сохранена'); await loadData(); } else alert('Ошибка: '+(data.error||''));
+      } catch (err) { console.error(err); alert('Ошибка сохранения конфигурации'); }
+    }
+
+    // --- Dashboard update (simple counts) ---
+    function updateDashboard(){
+      const flow = document.getElementById('dash-flow').value;
+      const start = document.getElementById('dash-start-date').value;
+      const end = document.getElementById('dash-end-date').value;
+      const supplierId = document.getElementById('dash-supplier').value;
+      let filtered = bookings.slice();
+      if (flow) filtered = filtered.filter(b => b.flow === flow);
+      if (start) filtered = filtered.filter(b => b.date >= start);
+      if (end) filtered = filtered.filter(b => b.date <= end);
+      if (supplierId) filtered = filtered.filter(b => b.supplierId == supplierId);
+      document.getElementById('total-bookings').textContent = filtered.length;
+      document.getElementById('total-suppliers').textContent = suppliers.length;
+      const today = new Date().toISOString().split('T')[0];
+      document.getElementById('today-bookings').textContent = bookings.filter(b => b.date === today && (!flow || b.flow === flow)).length;
+      // recent
+      const recent = filtered.slice().sort((a,b)=> new Date(b.createdAt) - new Date(a.createdAt)).slice(0,5);
+      const rb = document.getElementById('recent-bookings'); rb.innerHTML = recent.map(r=>`<div class="list-group-item"><strong>${r.date} ${r.startTime}</strong> — ${getSupplierName(r.supplierId)} @ ${getGateName(r.gateId)} (${r.flow})</div>`).join('');
+    }
+
+    // --- Utility endpoints usage ---
+    async function loadManagementData(){
+      // ensures tables are up to date
+      renderSuppliersTable();
+      renderGatesTable();
+    }
+
+    // initial load of event listeners after DOM ready
+    // call once
+    // We already called setupEventListeners at DOMContentLoaded
+
+    // helper to load data on demand
+    // (already implemented)
+
+  </script>
+</body>
+</html>

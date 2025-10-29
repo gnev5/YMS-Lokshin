@@ -1,0 +1,199 @@
+{
+  "users": [
+    {
+      "id": 1,
+      "username": "admin",
+      "password": "admin",
+      "role": "admin"
+    },
+    {
+      "id": 2,
+      "username": "user",
+      "password": "user",
+      "role": "user"
+    }
+  ],
+  "suppliers": [
+    {
+      "id": "1",
+      "name": "Литвуд 5",
+      "unloadTime": 90,
+      "storageBlock": "A",
+      "productType": "Сырье",
+      "flowType": "in"
+    },
+    {
+      "id": "2",
+      "name": "Поставщик 2",
+      "unloadTime": 60,
+      "storageBlock": "B",
+      "productType": "Готовая продукция",
+      "flowType": "out"
+    },
+    {
+      "id": "3",
+      "name": "Поставщик 3",
+      "unloadTime": 120,
+      "storageBlock": "C",
+      "productType": "Полуфабрикаты",
+      "flowType": "both"
+    },
+    {
+      "id": "1758988332277",
+      "name": "ЦРСГП",
+      "unloadTime": 60,
+      "storageBlock": "A",
+      "productType": "Готовая продукция",
+      "flowType": "in"
+    }
+  ],
+  "gates": [
+    {
+      "id": "1",
+      "name": "Ворота 1",
+      "location": "Север",
+      "storageBlock": "A",
+      "status": "active",
+      "flowType": "in"
+    },
+    {
+      "id": "2",
+      "name": "Ворота 2",
+      "location": "Юг",
+      "storageBlock": "B",
+      "status": "active",
+      "flowType": "out"
+    },
+    {
+      "id": "3",
+      "name": "Ворота 3",
+      "location": "Восток",
+      "storageBlock": "C",
+      "status": "active",
+      "flowType": "in"
+    }
+  ],
+  "bookings": [
+    {
+      "id": "1758988187941",
+      "date": "2025-09-27",
+      "startTime": "12:00",
+      "endTime": "13:00",
+      "supplierId": "2",
+      "supplierName": "Поставщик 2",
+      "gateId": "2",
+      "gateName": "Ворота 2",
+      "volume": 0.1,
+      "transportSheet": "А85993020",
+      "flowType": "out",
+      "storageBlock": "B",
+      "productType": "Готовая продукция",
+      "createdAt": "2025-09-27T15:49:47.941Z"
+    },
+    {
+      "id": "1758988378424",
+      "date": "2025-09-27",
+      "startTime": "12:00",
+      "endTime": "13:00",
+      "supplierId": "1758988332277",
+      "supplierName": "ЦРСГП",
+      "gateId": "1",
+      "gateName": "Ворота 1",
+      "volume": 20,
+      "transportSheet": "А492036548",
+      "flowType": "in",
+      "storageBlock": "A",
+      "productType": "Готовая продукция",
+      "createdAt": "2025-09-27T15:52:58.424Z"
+    },
+    {
+      "id": "1760285714073",
+      "date": "2025-10-12",
+      "startTime": "04:00",
+      "endTime": "05:30",
+      "supplierId": "1",
+      "supplierName": "Литвуд 5",
+      "gateId": "1",
+      "gateName": "Ворота 1",
+      "volume": 0.1,
+      "transportSheet": "А49200368",
+      "flowType": "in",
+      "storageBlock": "A",
+      "productType": "Сырье",
+      "createdAt": "2025-10-12T16:15:14.073Z"
+    },
+    {
+      "id": "1760573903831",
+      "date": "2025-10-16",
+      "startTime": "19:00",
+      "endTime": "20:30",
+      "supplierId": "1",
+      "supplierName": "Литвуд 5",
+      "gateId": "1",
+      "gateName": "Ворота 1",
+      "volume": 0.2,
+      "transportSheet": "А49203645",
+      "flowType": "in",
+      "storageBlock": "A",
+      "productType": "Сырье",
+      "createdAt": "2025-10-16T00:18:23.831Z"
+    },
+    {
+      "id": "1760579321625",
+      "date": "2025-10-16",
+      "startTime": "07:00",
+      "endTime": "08:30",
+      "supplierId": "1",
+      "supplierName": "Литвуд 5",
+      "gateId": "1",
+      "gateName": "Ворота 1",
+      "volume": 0.2,
+      "transportSheet": "А49200368",
+      "flowType": "in",
+      "storageBlock": "A",
+      "productType": "Сырье",
+      "createdAt": "2025-10-16T01:48:41.625Z"
+    }
+  ],
+  "warehouseConfig": {
+    "in": {
+      "is24h": true,
+      "maxCapacity": 5,
+      "workHours": {
+        "start": 8,
+        "end": 18
+      },
+      "breaks": [
+        "13:00-14:00",
+        "00:00-01:00"
+      ],
+      "storageBlocks": [
+        "A",
+        "B",
+        "C"
+      ]
+    },
+    "out": {
+      "is24h": true,
+      "maxCapacity": 5,
+      "workHours": {
+        "start": 8,
+        "end": 18
+      },
+      "breaks": [
+        "13:00-14:00"
+      ],
+      "storageBlocks": [
+        "A",
+        "B",
+        "C"
+      ]
+    }
+  },
+  "productTypes": [
+    "Сырье",
+    "Готовая продукция",
+    "Полуфабрикаты",
+    "Упаковка"
+  ]
+}
